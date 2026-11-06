@@ -1,0 +1,46 @@
+{
+  "name": "pi-web-next",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A browser workspace for the unmodified pi CLI RPC protocol",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "design:build": "node scripts/build-design-preview.mjs",
+    "build:server": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json && tsc -p tsconfig.web.json",
+    "test": "node --import tsx --test --experimental-test-isolation=none test/*.test.ts",
+    "build:web": "vite build",
+    "build": "npm run build:server && npm run build:web",
+    "start": "node dist/server/index.js",
+    "dev:server": "node --import tsx --watch server/index.ts",
+    "dev:web": "vite",
+    "test:browser": "node scripts/check-browser.mjs",
+    "test:native": "node --import tsx scripts/check-native-rpc.ts",
+    "pi": "node node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js",
+    "restart:request": "node scripts/request-restart.mjs"
+  },
+  "dependencies": {
+    "@earendil-works/pi-coding-agent": "0.84.3",
+    "lucide-react": "^0.515.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "tar": "^7.5.22",
+    "undici": "^8.11.2",
+    "ws": "8.21.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "@types/react": "^18.3.31",
+    "@types/react-dom": "^18.3.7",
+    "@types/ws": "^8.18.2",
+    "dompurify": "^3.2.6",
+    "marked": "^15.0.12",
+    "playwright": "^1.63.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2",
+    "vite": "^6.3.5"
+  }
+}

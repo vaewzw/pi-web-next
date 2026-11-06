@@ -1,0 +1,18 @@
+{
+  "id": "pinext",
+  "proxy_origin": true,
+  "self_auth_paths": ["/preview/"],
+  "name": "Pi Web Next",
+  "prefix": "/pinext",
+  "target": "127.0.0.1:5951",
+  "icon": "PN",
+  "desc": "原生 Pi CLI 编程工作台",
+  "websocket": true,
+  "enabled": true,
+  "service": "vibecoding-pi-web-next.service",
+  "manageable": true,
+  "health": {
+    "path": "/api/bootstrap",
+    "expect": 200
+  }
+}

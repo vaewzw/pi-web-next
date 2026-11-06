@@ -1,0 +1,88 @@
+.settings-panel [hidden] { display: none !important; }
+.settings-tabs button { min-height: 44px; }
+.settings-tabs .settings-unsaved { color: var(--warning); font-size: 12px; }
+.agents-settings, .agents-editor { min-width: 0; }
+
+/* Scope: segmented control + one-line explanation. */
+.agents-scope-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; margin-bottom: 14px; }
+.agents-scope { display: inline-flex; padding: 2px; gap: 2px; border-radius: 7px; background: var(--subtle); }
+.agents-scope button { min-height: 30px; padding: 3px 14px; border-radius: 5px; font-size: 13px; font-weight: 500; color: var(--muted); gap: 6px; transition: background-color 120ms, color 120ms; }
+.agents-scope button:hover:not(:disabled) { color: var(--text); }
+.agents-scope button[aria-pressed="true"] { background: var(--surface); color: var(--primary); box-shadow: 0 1px 2px #1f42351f; }
+.agents-scope .settings-unsaved { color: var(--warning); font-size: 12px; font-weight: 400; }
+.agents-scope-hint { font-size: 12px; min-width: 0; }
+
+/* Profiles: one row of chips. */
+.agents-profiles { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+.agents-profile-list { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.agents-profile-list > li { min-width: 0; max-width: 100%; }
+.agents-profile { max-width: 100%; min-height: 30px; padding: 3px 11px; gap: 5px; font-size: 13px; font-weight: 400; color: var(--text); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); transition: background-color 120ms, border-color 120ms; }
+.agents-profile:hover:not(:disabled) { border-color: #b5c7a1; }
+.agents-profile.selected { border-color: #9fb68a; background: #e9efde; color: var(--primary); font-weight: 500; }
+.agents-profile.is-new { border-style: dashed; }
+.agents-profile:disabled { opacity: .55; cursor: default; }
+.agents-profile-name { min-width: 0; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agents-profile-on { display: inline-flex; color: var(--primary); flex-shrink: 0; }
+.agents-profile-dirty { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--warning); }
+.agents-new { color: var(--muted); border-style: dashed; background: transparent; }
+.agents-new:hover:not(:disabled) { color: var(--primary); }
+.agents-reload { flex-shrink: 0; width: 30px; min-height: 30px; padding: 0; color: var(--muted); border-radius: 6px; }
+.agents-reload:hover:not(:disabled) { color: var(--primary); background: var(--subtle); }
+
+/* Editor card: name, content and file meta share one border. */
+.agents-card { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); overflow: hidden; transition: border-color 120ms; }
+.agents-card:focus-within { border-color: #9fb68a; }
+.agents-card-head { display: flex; align-items: center; gap: 10px; padding: 6px 10px 6px 6px; border-bottom: 1px solid var(--border); }
+.agents-name { flex: 1; min-width: 0; min-height: 32px; padding: 4px 8px; border: 0; border-radius: 5px; background: transparent; font-size: 14px; font-weight: 500; }
+.agents-name:hover:not(:disabled) { background: #f2f4ea; }
+.agents-name:focus-visible { outline: 0; background: #f2f4ea; }
+.agents-name[aria-invalid="true"] { box-shadow: inset 0 0 0 1px var(--danger); }
+.agents-state { flex-shrink: 0; font-size: 12px; color: var(--muted); }
+.agents-state.is-active { color: var(--primary); }
+.agents-state.is-active::before { content: ""; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: #4f8a5b; vertical-align: 1px; }
+.agents-content { display: block; width: 100%; height: clamp(200px, calc(100dvh - 500px), 560px); min-height: 140px; padding: 12px 14px; border: 0; border-radius: 0; background: transparent; font: 13px/1.75 var(--font-code); tab-size: 2; resize: none; }
+.agents-content:focus-visible { outline: 0; }
+.agents-card-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 5px 12px; border-top: 1px solid var(--border); background: #f6f7f0; font-size: 12px; }
+.agents-path { min-width: 0; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agents-card-foot > span { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.agents-too-large { color: var(--danger); }
+
+.agents-warning, .agents-loading { display: flex; align-items: flex-start; gap: 7px; margin: 0 0 10px; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+.agents-warning svg, .agents-loading svg { margin-top: 3px; }
+.agents-warning { color: var(--warning); }
+.agents-loading { padding: 24px 0; justify-content: center; }
+.agents-editor > .inline-error { margin: 8px 0 0; }
+.agents-conflict { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 10px; padding: 8px 10px; border-radius: 6px; background: var(--subtle); font-size: 12px; line-height: 1.7; }
+.agents-conflict > span { flex: 1 1 220px; }
+.agents-conflict button { min-height: 32px; font-size: 12px; }
+
+/* Actions: status on the left, buttons on the right. */
+.agents-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; }
+.agents-status { flex: 1 1 160px; min-width: 0; font-size: 12px; }
+.agents-dirty { color: var(--warning); }
+.agents-saved { display: inline-flex; align-items: center; gap: 5px; color: var(--primary); }
+.agents-actions-group { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.agents-actions button { min-height: 34px; padding: 5px 12px; font-size: 12px; }
+.agents-actions .agents-delete { color: var(--danger); font-weight: 400; }
+.agents-actions .agents-delete:hover:not(:disabled) { background: #a13d3212; }
+.agents-actions .agents-delete:disabled { opacity: .5; }
+.agents-apply-hint { margin-top: 12px; font-size: 12px; line-height: 1.8; }
+
+@media (pointer: coarse) {
+  .agents-scope button, .agents-profile, .agents-reload, .agents-actions button, .agents-conflict button { min-height: 44px; }
+  .agents-reload { width: 44px; }
+}
+@media (max-width: 760px) {
+  .agents-scope { display: flex; width: 100%; }
+  .agents-scope button { flex: 1; min-height: 44px; font-size: 14px; }
+  .agents-profile { min-height: 44px; padding-inline: 12px; font-size: 14px; }
+  .agents-profile-name { max-width: 60vw; }
+  .agents-reload { width: 44px; min-height: 44px; }
+  .agents-name { min-height: 40px; font-size: 16px; }
+  .agents-content { height: clamp(180px, 34dvh, 360px); font-size: 16px; }
+  .agents-card-foot { flex-wrap: wrap; }
+  .agents-path { white-space: normal; overflow-wrap: anywhere; }
+  .agents-status { flex-basis: 100%; }
+  .agents-actions-group { width: 100%; }
+  .agents-actions-group button { flex: 1 1 auto; min-height: 44px; font-size: 13px; }
+}

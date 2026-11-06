@@ -1,0 +1,48 @@
+.prompt-shortcuts { display:flex; align-items:center; flex-shrink:0; }
+.prompt-shortcuts .prompt-shortcut-trigger { width:32px; height:32px; min-height:32px; padding:0; border-radius:5px; color:var(--muted); }
+.prompt-shortcut-trigger[aria-expanded="true"] { background:var(--subtle); color:var(--primary); }
+.prompt-shortcut-popup { position:fixed; z-index:36; width:360px; max-width:calc(100vw - 24px); padding:12px; overflow:auto; overscroll-behavior:contain; border:1px solid var(--border); border-radius:9px; background:var(--surface); box-shadow:0 8px 28px #253a2929; }
+.prompt-shortcut-popup .search-field { width:100%; }
+.prompt-shortcut-popup .search-field input { width:100%; min-width:0; }
+.prompt-shortcut-hint { color:var(--muted); font-size:12px; line-height:1.7; margin:9px 2px 6px; }
+.prompt-shortcut-options { display:flex; flex-direction:column; gap:3px; }
+.prompt-shortcut-option { width:100%; min-height:60px; flex-direction:column; align-items:flex-start; justify-content:center; gap:4px; padding:9px 10px; border-radius:6px; text-align:left; }
+.prompt-shortcut-option strong { font-size:13px; font-weight:500; overflow-wrap:anywhere; }
+.prompt-shortcut-option span { font-size:12px; color:var(--muted); line-height:1.7; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.prompt-shortcut-option:focus-visible { background:var(--subtle); outline-offset:-2px; }
+.prompt-shortcut-manage { width:100%; justify-content:flex-start; min-height:40px; gap:7px; margin-top:8px; padding:8px 10px; border-top:1px solid var(--border); color:var(--primary); font-size:12px; }
+.prompt-shortcut-empty,.prompt-settings-empty { font-size:13px; color:var(--muted); padding:16px 8px; line-height:1.8; }
+.prompt-settings-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.prompt-settings-heading h3 { font-size:15px; }
+.prompt-settings-heading button { font-size:12px; flex-shrink:0; }
+.prompt-settings-hint { margin:12px 0; font-size:12px; color:var(--muted); line-height:1.8; }
+.prompt-settings-list { list-style:none; margin:16px 0 0; padding:0; }
+.prompt-settings-item { display:flex; align-items:center; gap:12px; border:1px solid transparent; border-bottom-color:var(--border); padding:12px 5px; }
+.prompt-settings-item.editing { border:1px solid var(--border); border-radius:6px; background:var(--subtle); }
+.prompt-settings-copy { flex:1; min-width:0; }
+.prompt-settings-copy strong { display:block; overflow-wrap:anywhere; font-size:13px; font-weight:500; }
+.prompt-settings-copy p { font-size:12px; color:var(--muted); margin-top:4px; line-height:1.7; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; white-space:pre-wrap; }
+.prompt-settings-actions { display:flex; gap:2px; flex-shrink:0; }
+.prompt-settings-actions .prompt-delete { color:var(--danger); }
+.prompt-editor { border-top:1px solid var(--border); padding-top:18px; margin-top:18px; }
+.prompt-editor h4 { font-size:14px; font-weight:500; margin:0 0 16px; }
+.prompt-editor textarea { min-height:145px; max-height:360px; }
+.prompt-editor .dialog-actions { margin-top:14px; }
+.settings-tabs { overflow-x:auto; }
+.settings-tabs button { white-space:nowrap; flex-shrink:0; }
+@media (hover:hover) and (pointer:fine) {
+  .prompt-shortcut-trigger:hover,.prompt-shortcut-option:hover { background:var(--subtle); }
+  .prompt-shortcut-manage:hover { background:var(--subtle); }
+}
+@media (max-width:760px) {
+  .prompt-shortcuts .prompt-shortcut-trigger { width:44px; height:44px; min-height:44px; }
+  .prompt-settings-item { flex-wrap:wrap; gap:6px; }
+  .prompt-settings-copy { flex-basis:100%; }
+  .prompt-settings-actions { justify-content:flex-end; width:100%; }
+  .prompt-settings-actions .icon-button { width:44px; min-height:44px; }
+  .prompt-settings-heading button { min-height:44px; }
+  .prompt-settings-hint,.prompt-settings-copy p { font-size:13px; }
+  .prompt-shortcut-option strong { font-size:14px; }
+  .prompt-shortcut-option span { font-size:13px; }
+  .prompt-shortcut-manage { min-height:44px; font-size:13px; }
+}

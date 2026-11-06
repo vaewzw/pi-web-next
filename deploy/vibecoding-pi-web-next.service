@@ -1,0 +1,24 @@
+[Unit]
+Description=Pi Web Next (Hub /pinext)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/root/vibecoding/pi-web-next
+Environment=HOST=127.0.0.1
+Environment=PORT=5951
+Environment=NODE_ENV=production
+Environment=PI_WEB_RESTART_SERVICE=vibecoding-pi-web-next.service
+Environment=PI_WEB_DEFAULT_CWD=/root/vibecoding
+Environment=PI_WEB_DATA_DIR=/root/vibecoding/pi-web-next/.data
+EnvironmentFile=/root/vibecoding/pi-web-next/deploy/hub.env
+ExecStart=/usr/local/bin/npm start
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+KillSignal=SIGTERM
+
+[Install]
+WantedBy=multi-user.target

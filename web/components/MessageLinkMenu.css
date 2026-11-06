@@ -1,0 +1,26 @@
+/* Only URL gestures replace the browser callout. Ordinary text stays selectable. */
+.message-url .user-text, .message-url .markdown, .message .markdown a {
+  -webkit-touch-callout: none;
+}
+@media (pointer: coarse) {
+  .message-url .user-text, .message-url .markdown, .message .markdown a {
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
+.message-link-dialog { width: min(380px, calc(100vw - 24px)); }
+.message-link-dialog .dialog-content { padding: 12px 16px 16px; }
+.message-link-address { margin-bottom: 12px; max-height: 100px; overflow: auto; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; line-height: 1.7; }
+.message-link-options { display: grid; gap: 4px; }
+.message-link-options a, .message-link-options button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 6px; color: var(--text); font-size: 14px; text-decoration: none; }
+.message-link-options a { color: var(--primary); background: var(--subtle); font-weight: 500; }
+.message-link-options .message-link-cancel { justify-content: center; margin-top: 6px; border-top: 1px solid var(--border); border-radius: 0; color: var(--muted); }
+.message-link-manual { margin-top: 10px; font-size: 12px; color: var(--muted); }
+.message-link-manual input { width: 100%; margin-top: 6px; font-size: 16px; }
+@media (hover: hover) and (pointer: fine) {
+  .message-link-options a:hover, .message-link-options button:hover { background: var(--subtle); }
+}
+@media (max-width: 760px) {
+  .message-link-dialog { margin: auto 12px max(12px, env(safe-area-inset-bottom)); width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+  .message-link-options a, .message-link-options button { min-height: 48px; font-size: 15px; }
+}
