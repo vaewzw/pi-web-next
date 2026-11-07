@@ -1,0 +1,16 @@
+.attachments.attachment-list{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px 0;max-height:220px;overflow:auto}
+.attachments.attachment-list>.attachment-item,.message-file{display:flex;align-items:center;gap:10px;width:280px;max-width:100%;min-width:0;min-height:64px;height:auto;padding:8px 10px;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text)}
+.attachment-item>svg,.message-file>svg{flex-shrink:0;color:var(--muted)}
+.attachment-details{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.attachment-name{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:500;line-height:1.5}
+.attachment-meta{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted);line-height:1.5}
+.attachment-list .attachment-thumbnail{width:44px;height:44px;object-fit:cover;border-radius:4px;flex-shrink:0}
+.attachments.attachment-list .attachment-action{position:static;width:32px;height:36px;min-height:36px;flex-shrink:0;border:0;border-radius:4px;background:transparent;color:var(--muted)}
+.attachments.attachment-list .attachment-action:hover,.message-file:hover{background:var(--surface-hover,#e9ede1);color:var(--text)}
+.attachment-action:focus-visible,.message-file:focus-visible{outline:2px solid var(--primary,#28513b);outline-offset:2px}
+.attachment-action:disabled{opacity:.5;cursor:default}
+.attachment-error{font-size:12px;line-height:1.5;color:var(--danger,#a13d32);overflow-wrap:anywhere}
+.attachment-error .attachment-meta{color:var(--danger,#a13d32)}
+.message-attachments{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.message-file{text-decoration:none}
+@media(max-width:760px),(pointer:coarse){.attachments.attachment-list .attachment-action{width:44px;height:44px;min-height:44px}.attachments.attachment-list>.attachment-item,.message-file{width:100%}.attachments.attachment-list{max-height:180px;padding:10px 10px 0}}

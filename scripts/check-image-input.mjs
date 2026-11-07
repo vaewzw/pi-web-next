@@ -11,6 +11,7 @@ import { chromium } from 'playwright';
 import { SessionRegistry } from '../server/session-registry.ts';
 import { createWebServer } from '../server/http.ts';
 import { resolvePiCli } from '../server/rpc-process.ts';
+import { splitAttachedFiles } from '../shared/attachments.ts';
 
 const root = await mkdtemp(join(tmpdir(), 'pi-web-image-input-'));
 const artifacts = new URL('../artifacts/image-input/', import.meta.url);
@@ -165,6 +166,28 @@ try {
   const reloadedUser = requests[3].body.input.findLast(item => item.role === 'user');
   assert.equal(reloadedUser.content.find(block => block.type === 'input_image').image_url, `data:${image.mimeType};base64,${image.data}`);
   check('models.json input capability hot-reloads into the selected native model without restarting session');
+
+  for (const message of ['请查看上传的文件', '']) {
+    const filename = '原生文件验收.txt';
+    const contents = 'Native file upload bytes: 中文内容。';
+    await page.locator('input[type=file]').setInputFiles({ name: filename, mimeType: 'text/plain', buffer: Buffer.from(contents) });
+    await page.locator('.attachment-ready').waitFor();
+    await page.locator('#composer').fill(message);
+    const requestCount = requests.length;
+    await page.getByRole('button', { name: '发送消息', exact: true }).click();
+    await page.getByText(`IMAGE_INPUT_OK_${requestCount + 1}`, { exact: true }).waitFor();
+    const latestUser = requests.at(-1).body.input.findLast(item => item.role === 'user');
+    const text = latestUser.content.filter(block => block.type === 'input_text').map(block => block.text).join('');
+    const attached = splitAttachedFiles(text);
+    assert.equal(attached.text, message);
+    assert.equal(attached.files[0].name, filename);
+    assert.equal(await readFile(attached.files[0].path, 'utf8'), contents);
+    await page.reload();
+    await page.locator('#composer').waitFor();
+    await until(async () => (await page.locator('.connection-indicator').innerText()).includes('已连接'), 'file history reconnected');
+    await page.getByRole('link', { name: `下载 ${filename}`, exact: true }).last().waitFor();
+  }
+  check('Files with text and file-only prompts reach unmodified native Pi and the provider; native history restores download cards');
   assert.deepEqual(pageErrors, []);
 } catch (error) {
   process.exitCode = 1;

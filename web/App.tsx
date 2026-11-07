@@ -16,7 +16,7 @@ import { TurnTiming } from './components/TurnTiming';
 import { Dialog } from './components/Dialog';
 import { Previews } from './components/Previews';
 import { SidebarProjects } from './components/SidebarProjects';
-import { ThinkingPicker } from './components/ThinkingPicker';
+import { ThinkingPicker, thinkingLabel } from './components/ThinkingPicker';
 import { PromptPicker } from './components/PromptPicker';
 import { appendPromptShortcut } from './prompt-shortcuts';
 import { ContextUsage } from './components/ContextUsage';
@@ -25,8 +25,11 @@ import { SkillsPanel } from './components/Skills';
 import { ExtensionDialog, ModelPanel, SessionPanel, SettingsPanel } from './components/Panels';
 import { ReplyActionsContext, RETRY_PROMPT, type ReplyActions } from './reply-actions';
 
+import { useAttachments } from './use-attachments';
+import { AttachmentDrafts } from './components/Attachments';
+import { splitAttachedFiles } from '../shared/attachments';
+
 type Panel = 'new' | 'models' | 'info' | 'tree' | 'fork' | 'settings' | 'prompt-settings' | 'name' | 'skills' | null;
-type Attachment = { id: string; data: string; mimeType: string; name: string };
 const builtinCommands = [
   ['compact', '压缩当前上下文'], ['new', '开始新的原生会话'], ['model', '选择模型'], ['thinking', '设置推理强度'],
   ['name', '重命名会话'], ['session', '查看会话用量'], ['resume', '恢复历史会话'], ['fork', '从消息创建分支'],
@@ -77,7 +80,8 @@ export default function App() {
   const [capabilities, setCapabilities] = useState<Capabilities>({ models: [], commands: [], thinkingLevels: [] });
   const [query, setQuery] = useState(new URLSearchParams(location.search).get('q') || '');
   const [draft, setDraft] = useState('');
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const attachmentDraft = useAttachments(session?.id);
+  const attachments = attachmentDraft.items;
   const [connection, setConnection] = useState<'connecting' | 'connected' | 'reconnecting' | 'closed'>('closed');
   const [loading, setLoading] = useState(true);
   const [loadingMessage, setLoadingMessage] = useState('正在连接工作台…');
@@ -205,7 +209,7 @@ export default function App() {
       if (openedModel) writeLastModel(openedModel);
       // A transcript preview has no capabilities yet; load them once pi is up.
       let needsMetadata = opening.preview === true;
-      setDraft(readDraft(detail.session.id)); setAttachments([]); setDismissedErrors([]); setDismissedNotices([]);
+      setDraft(readDraft(detail.session.id)); setDismissedErrors([]); setDismissedNotices([]);
       editorValue.current = detail.snapshot.state.extension.editorText;
       setDrawer(false); setConnection('connecting');
       const url = new URL(location.href); url.searchParams.set('session', detail.session.id); history.replaceState(null, '', url);
@@ -397,6 +401,7 @@ export default function App() {
   const nativeModel = obj(state.native.model);
   const modelName = str(nativeModel.name, str(nativeModel.id));
   const levels = capabilities.thinkingLevels;
+  const thinkingLevelMap = obj(nativeModel.thinkingLevelMap);
   const bashRunning = pendingBashSession === sessionId || Object.values(state.bash).some(item => item.status === 'running');
   const stopping = !!sessionId && stoppingIds.includes(sessionId);
   const stopTask = async () => {
@@ -444,7 +449,15 @@ export default function App() {
     if (!commands.some(item => item.name === name)) throw new Error(`当前会话没有 /${name} 命令。输入 / 查看可用命令。`);
     switch (name) {
       case 'model': showModels(rest); return true;
-      case 'thinking': if (rest) { if (!levels.includes(rest)) throw new Error(`当前模型支持的推理档位：${levels.join('、') || '暂无'}。`); await command({ type: 'set_thinking_level', level: rest }); void refresh(); } else { composer.current?.blur(); document.getElementById('thinking-level')?.click(); } return true;
+      case 'thinking': {
+        if (rest) {
+          const level = levels.find(candidate => thinkingLabel(candidate, thinkingLevelMap) === rest)
+            ?? (levels.includes(rest) ? rest : undefined);
+          if (!level) throw new Error(`当前模型支持的推理档位：${levels.map(candidate => thinkingLabel(candidate, thinkingLevelMap)).join('、') || '暂无'}。`);
+          await command({ type: 'set_thinking_level', level }); void refresh();
+        } else { composer.current?.blur(); document.getElementById('thinking-level')?.click(); }
+        return true;
+      }
       case 'compact': await command({ type: 'compact', ...(rest ? { customInstructions: rest } : {}) }); return true;
       case 'new': { const response = await command({ type: 'new_session' }); if (obj(response.data).cancelled === true) throw new Error('扩展取消了新建会话。'); void refresh(); return true; }
       case 'name': if (rest) { await command({ type: 'set_session_name', name: rest }); void refresh(); } else setPanel('name'); return true;
@@ -477,7 +490,7 @@ export default function App() {
   const replyActions = useMemo<ReplyActions>(() => ({ retry: () => void retry(), chooseModel: () => showModelsRef.current(), available: replyAvailable }), [retry, replyAvailable]);
 
   const send = async () => {
-    if (sending || stopping || !sessionId || connection !== 'connected' || (!draft.trim() && !attachments.length)) return;
+    if (sending || stopping || attachmentDraft.blocked || !sessionId || connection !== 'connected' || (!draft.trim() && !attachments.length)) return;
     // Resume Web Audio while this send is still covered by a user gesture;
     // completion may arrive while this tab is in the background.
     if (soundOn) primeChimeAudio();
@@ -489,19 +502,21 @@ export default function App() {
       if (/^!{1,2}\s*$/.test(submitted.trim())) throw new Error('在 ! 或 !! 后输入要执行的终端命令。');
       const shell = /^(!{1,2})\s*([\s\S]+)$/.exec(submitted.trim());
       if (shell) {
-        if (attachments.length) throw new Error('终端命令不支持图片附件，请先移除图片。');
+        if (attachments.length) throw new Error('终端命令不支持附件，请先移除附件。');
         setPendingBashSession(submittedSession);
         await command({ type: 'bash', command: shell[2], excludeFromContext: shell[1] === '!!' });
       }
+      if (attachments.length && /^\//.test(submitted.trim())) throw new Error('请先发送附件，再单独执行斜杠命令。');
       const local = shell ? true : await executeSlash(submitted.trim());
       if (!local) {
         if (!modelName) throw new Error('请先配置并选择一个模型。');
-        const images = attachments.map(({ data, mimeType }) => ({ type: 'image', data, mimeType }));
-        await command({ type: 'prompt', message: submitted, ...(images.length ? { images } : {}), ...(state.busy ? { streamingBehavior: sendMode } : {}) });
+        const images = attachments.filter(item => item.image).map(({ data, mimeType }) => ({ type: 'image', data, mimeType }));
+        const attachmentIds = attachments.flatMap(item => item.uploaded ? [item.uploaded.id] : []);
+        await command({ type: 'prompt', message: submitted, ...(images.length ? { images } : {}), ...(attachmentIds.length ? { attachmentIds } : {}), ...(state.busy ? { streamingBehavior: sendMode } : {}) });
       }
+      attachmentDraft.clear(attachments.map(item => item.id));
       if (selectedId.current === submittedSession) {
         if (latestDraft.current === submitted) setDraft('');
-        setAttachments([]);
       }
       void loadSessions(visibleQuery.current, submittedListRevision === listRevision.current).catch(failure => setError(describeError(failure)));
     } catch (e) { setError(describeError(e)); }
@@ -524,18 +539,10 @@ export default function App() {
     }
   };
 
-  const addFiles = async (files: File[]) => {
-    const uploadSession = selectedId.current;
-    const images = files.filter(file => /^image\/(png|jpeg|webp|gif)$/.test(file.type));
-    if (!images.length) { setError('请选择 PNG、JPEG、WebP 或 GIF 图片。'); return; }
-    if (attachments.length + images.length > 4) { setError('每条消息最多附加 4 张图片。'); return; }
-    if (images.some(file => file.size > 8 * 1024 * 1024)) { setError('单张图片不能超过 8 MB。'); return; }
-    const totalBytes = images.reduce((sum, file) => sum + file.size, 0) + attachments.reduce((sum, image) => sum + image.data.length * .75, 0);
-    if (totalBytes > 16 * 1024 * 1024) { setError('一条消息的图片总大小不能超过 16 MB。'); return; }
-    try {
-      const loaded = await Promise.all(images.map(file => new Promise<Attachment>((resolve, reject) => { const reader = new FileReader(); reader.onerror = () => reject(new Error(`无法读取 ${file.name}`)); reader.onload = () => resolve({ id: createAttachmentId(), name: file.name, mimeType: file.type, data: String(reader.result).split(',')[1] }); reader.readAsDataURL(file); })));
-      if (selectedId.current === uploadSession) { setAttachments(previous => [...previous, ...loaded]); setError(''); }
-    } catch (e) { setError(describeError(e)); }
+  const addFiles = (files: File[]) => {
+    if (sending) return;
+    const failure = attachmentDraft.add(files);
+    setError(failure ?? '');
   };
 
   const handleDeleted = useCallback((ids: string[]) => {
@@ -543,13 +550,14 @@ export default function App() {
     openingRequest.current?.abort();
     openingTarget.current = null;
     const deleted = new Set(ids);
+    attachmentDraft.forget(ids);
     setSessions(previous => previous.filter(item => !deleted.has(item.id) && !deleted.has(item.runtimeId || '')));
     for (const id of deleted) { sessionCache.current.delete(id); try { localStorage.removeItem(`pi-web:draft:${id}`); } catch { /* Storage may be unavailable. */ } }
     setLoading(false);
     if (selectedId.current && deleted.has(selectedId.current)) {
       selectedId.current = null; socket.current?.close(); socket.current = null;
       setSession(null); setState(createSessionState()); setCapabilities({ models: [], commands: [], thinkingLevels: [] });
-      setDraft(''); setAttachments([]); setPendingBashSession(null); setSending(false); setConnection('closed');
+      setDraft(''); setPendingBashSession(null); setSending(false); setConnection('closed');
       setPanel(null); setMore(false); setError(''); setDismissedErrors([]); setDismissedNotices([]); editorValue.current = null;
       const url = new URL(location.href); url.searchParams.delete('session'); history.replaceState(null, '', url);
     }
@@ -597,17 +605,17 @@ export default function App() {
 
       {session && <div className="composer-area">
         {Object.entries(state.extension.widgets).filter(([, widget]) => widget.placement === 'aboveEditor').map(([key, widget]) => <pre className="extension-widget" key={key}>{widget.lines.join('\n')}</pre>)}
-        {(state.queue.steering.length > 0 || state.queue.followUp.length > 0) && <div className="queue-preview">{state.queue.steering.map((text, index) => <div key={`s${index}`}><span>介入</span><p>{text}</p></div>)}{state.queue.followUp.map((text, index) => <div key={`f${index}`}><span>排队</span><p>{text}</p></div>)}</div>}
+        {(state.queue.steering.length > 0 || state.queue.followUp.length > 0) && <div className="queue-preview">{state.queue.steering.map((text, index) => <div key={`s${index}`}><span>介入</span><p>{splitAttachedFiles(text).text || '文件附件'}</p></div>)}{state.queue.followUp.map((text, index) => <div key={`f${index}`}><span>排队</span><p>{splitAttachedFiles(text).text || '文件附件'}</p></div>)}</div>}
         {!modelName && <div className="model-configuration"><span>先在原生 pi CLI 中配置供应商，然后选择模型。</span><button onClick={() => showModels()}>选择模型</button></div>}
-        <div className={`composer ${connection !== 'connected' ? 'composer-offline' : ''}`}>
+        <div className={`composer ${connection !== 'connected' ? 'composer-offline' : ''}`} onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = sending ? 'none' : 'copy'; } }} onDrop={event => { if (event.dataTransfer.files.length) { event.preventDefault(); addFiles(Array.from(event.dataTransfer.files)); } }}>
           {commandMenu && <div className="command-menu" role="listbox" aria-label="斜杠命令">{matchingCommands.length ? matchingCommands.map((item, index) => <button type="button" role="option" aria-selected={index === commandIndex} className={index === commandIndex ? 'active' : ''} key={item.name} onMouseDown={e => e.preventDefault()} onClick={() => { setDraft(`/${item.name} `); composer.current?.focus(); }}><code>/{item.name}</code><span>{item.description}</span></button>) : <p>没有匹配命令</p>}<div className="command-menu-hint">↑ ↓ 选择 · Tab 补全 · Enter 执行</div></div>}
-          {attachments.length > 0 && !supportsImageInput(nativeModel) && <div className="model-configuration" role="status"><span>当前模型未声明支持图片，发送会被阻止；草稿和附件会保留。</span><button onClick={() => showModels()}>选择支持图片的模型</button></div>}
-          {attachments.length > 0 && <div className="attachments">{attachments.map(image => <div key={image.id}><img src={`data:${image.mimeType};base64,${image.data}`} alt={image.name} /><button aria-label={`移除 ${image.name}`} onClick={() => setAttachments(items => items.filter(item => item.id !== image.id))}><X size={13} /></button></div>)}</div>}
+          {attachments.some(item => item.image) && !supportsImageInput(nativeModel) && <div className="model-configuration" role="status"><span>当前模型未声明支持图片，发送会被阻止；草稿和附件会保留。</span><button onClick={() => showModels()}>选择支持图片的模型</button></div>}
+          <AttachmentDrafts items={attachments} disabled={sending} onRemove={attachmentDraft.remove} onRetry={attachmentDraft.retry} />
           <label className="sr-only" htmlFor="composer">给 pi 的消息</label><textarea id="composer" aria-label="消息" ref={composer} value={draft} rows={2} placeholder={state.busy ? '补充指令，介入当前任务或加入队列…' : '告诉 pi 你想做什么，输入 / 查看命令'} onChange={e => setDraft(e.target.value)} onKeyDown={composerKey} onPaste={e => { const images = Array.from(e.clipboardData.files); if (images.length) { e.preventDefault(); void addFiles(images); } }} />
-          <div className="composer-toolbar"><input type="file" ref={fileInput} accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden onChange={e => { void addFiles(Array.from(e.target.files || [])); e.currentTarget.value = ''; }} /><button className="icon-button attachment-button" title="添加图片" aria-label="添加图片" onClick={() => fileInput.current?.click()}><Paperclip size={18} /></button><button className="model-picker" aria-label="选择模型" onClick={() => showModels()} title="选择模型"><span>{modelName || '选择模型'}</span><ChevronDown size={13} /></button><ThinkingPicker key={`thinking:${session.id}`} value={str(state.native.thinkingLevel)} levels={levels} disabled={state.busy} onChange={level => runCommand({ type: 'set_thinking_level', level })} /><button type="button" className="thinking-trigger skills-trigger" title="技能管理：查看、启停与装配技能" aria-label="技能管理" onClick={() => setPanel('skills')}><Sparkles size={14} /><span className="thinking-trigger-label">技能</span></button><PromptPicker key={`prompts:${session.id}`} onInsert={content => {
+          <div className="composer-toolbar"><input type="file" ref={fileInput} aria-label="选择附件" multiple hidden disabled={sending} onChange={e => { addFiles(Array.from(e.target.files || [])); e.currentTarget.value = ''; }} /><button className="icon-button attachment-button" title="添加文件或图片（支持拖放）" aria-label="添加附件" disabled={sending} onClick={() => fileInput.current?.click()}><Paperclip size={18} /></button><button className="model-picker" aria-label="选择模型" onClick={() => showModels()} title="选择模型"><span>{modelName || '选择模型'}</span><ChevronDown size={13} /></button><ThinkingPicker key={`thinking:${session.id}`} value={str(state.native.thinkingLevel)} levels={levels} levelMap={thinkingLevelMap} disabled={state.busy} onChange={level => runCommand({ type: 'set_thinking_level', level })} /><button type="button" className="thinking-trigger skills-trigger" title="技能管理：查看、启停与装配技能" aria-label="技能管理" onClick={() => setPanel('skills')}><Sparkles size={14} /><span className="thinking-trigger-label">技能</span></button><PromptPicker key={`prompts:${session.id}`} onInsert={content => {
             setDraft(previous => appendPromptShortcut(previous, content));
             requestAnimationFrame(() => { const input = composer.current; if (input) { input.focus({ preventScroll: true }); input.setSelectionRange(input.value.length, input.value.length); } });
-          }} onManage={() => setPanel('prompt-settings')} /><div className="send-controls">{state.busy && <select aria-label="运行中消息处理方式" className="send-mode" value={sendMode} onChange={e => setSendMode(e.target.value as 'steer' | 'followUp')}><option value="steer">介入</option><option value="followUp">排队</option></select>}{(state.busy || bashRunning || stopping) && <button className="stop-button" title={stopping ? '正在停止…' : '停止当前任务'} aria-label={stopping ? '正在停止' : '停止当前任务'} disabled={stopping} onClick={() => void stopTask()}>{stopping ? <LoaderCircle className="spinning" size={13} /> : <Square size={13} />}</button>}<span className="send-hint">↵ 发送</span><button className="send-button" aria-label={state.busy ? sendMode === 'steer' ? '发送介入消息' : '加入队列' : '发送消息'} disabled={sending || stopping || connection !== 'connected' || (!draft.trim() && !attachments.length)} onClick={() => void send()}>{sending ? <LoaderCircle className="spinning" size={17} /> : <ArrowUp size={18} />}</button></div></div>
+          }} onManage={() => setPanel('prompt-settings')} /><div className="send-controls">{state.busy && <select aria-label="运行中消息处理方式" className="send-mode" value={sendMode} onChange={e => setSendMode(e.target.value as 'steer' | 'followUp')}><option value="steer">介入</option><option value="followUp">排队</option></select>}{(state.busy || bashRunning || stopping) && <button className="stop-button" title={stopping ? '正在停止…' : '停止当前任务'} aria-label={stopping ? '正在停止' : '停止当前任务'} disabled={stopping} onClick={() => void stopTask()}>{stopping ? <LoaderCircle className="spinning" size={13} /> : <Square size={13} />}</button>}<span className="send-hint">↵ 发送</span><button className="send-button" aria-label={state.busy ? sendMode === 'steer' ? '发送介入消息' : '加入队列' : '发送消息'} disabled={sending || stopping || attachmentDraft.blocked || connection !== 'connected' || (!draft.trim() && !attachments.length)} onClick={() => void send()}>{sending ? <LoaderCircle className="spinning" size={17} /> : <ArrowUp size={18} />}</button></div></div>
           <div className="composer-status">
         {!loading && <ContextUsage compact key={JSON.stringify([session.id, state.native.sessionId])} state={state} disabled={state.busy || bashRunning || sending || connection !== 'connected'} onCompact={() => runCommand({ type: 'compact' })} />}
         <TurnTiming key={session.id} state={state} />{stopping && <span role="status">正在停止…</span>}<span className="composer-key-hint">Shift + Enter 换行</span><span className="composer-extension-status" title={Object.values(state.extension.status).join(' · ')}>{Object.values(state.extension.status).join(' · ')}</span>{state.busy && <span className="busy-caption"><span className="busy-dot" />{state.activity.compaction ? '压缩中' : state.activity.retry ? '重试中' : '运行中'}</span>}

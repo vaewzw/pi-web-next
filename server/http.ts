@@ -9,6 +9,7 @@ import type { Cursor, StreamFrame } from '../shared/web-protocol.js';
 import type { RpcCommand } from './rpc-process.js';
 import { HttpError, type SessionRegistry } from './session-registry.js';
 import { AGENTS_DOCUMENT_MAX_BYTES } from './agents-document.js';
+import { MAX_FILE_BYTES } from '../shared/attachments.js';
 
 export interface WebServerOptions {
   host?: string;
@@ -252,11 +253,34 @@ export function createWebServer(registry: SessionRegistry, options: WebServerOpt
       const body = await readJson(request, maxBody);
       json(response, 201, await registry.create(body as unknown as Parameters<SessionRegistry['create']>[0])); return;
     }
-    const match = /^\/api\/sessions\/([^/]+)(?:\/(command|close|stop|export|previews|metadata))?$/.exec(route);
+    const uploadMatch = /^\/api\/uploads\/([a-f0-9-]+)$/.exec(route);
+    if (uploadMatch) {
+      if (!['GET', 'HEAD'].includes(request.method ?? '')) throw new HttpError(405, 'Method not allowed.');
+      const file = await registry.uploads.get(uploadMatch[1]);
+      response.writeHead(200, {
+        'Content-Type': 'application/octet-stream', 'Content-Length': file.size,
+        'Content-Disposition': `attachment; filename="download"; filename*=UTF-8''${encodeURIComponent(file.name).replace(/['()*]/g, char => '%' + char.charCodeAt(0).toString(16))}`,
+        'Cache-Control': 'no-store', 'Content-Security-Policy': "sandbox; default-src 'none'",
+      });
+      if (request.method === 'HEAD') { response.end(); return; }
+      const stream = createReadStream(file.path);
+      stream.on('error', () => response.destroy());
+      response.on('close', () => stream.destroy());
+      stream.pipe(response); return;
+    }
+    const match = /^\/api\/sessions\/([^/]+)(?:\/(command|close|stop|export|previews|metadata|uploads))?$/.exec(route);
     if (match) {
       let id: string;
       try { id = decodeURIComponent(match[1]); } catch { throw new HttpError(400, 'Invalid session id.'); }
       const action = match[2];
+      if (action === 'uploads' && request.method === 'POST') {
+        try {
+          if (Number(request.headers['content-length']) > MAX_FILE_BYTES) throw new HttpError(413, '单个文件不能超过 20 MB。');
+          const file = await registry.upload(id, url.searchParams.get('name') ?? '', request.headers['content-type'] ?? '', request.iterator({ destroyOnReturn: false }));
+          json(response, 201, file);
+        } finally { if (!request.readableEnded) request.resume(); }
+        return;
+      }
       if (!action && request.method === 'DELETE') { json(response, 200, await registry.deleteSession(id)); return; }
       if (!action && request.method === 'GET') {
         if (!url.searchParams.has('limit')) { json(response, 200, await registry.detail(id)); return; }

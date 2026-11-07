@@ -10,6 +10,7 @@ import { useMessageLinkMenu } from './MessageLinkMenu';
 import { createTurnIndex, turnStart, recoveredReplyGroups, type Turn } from '../turn-index';
 import { replyErrorNotice } from '../model-error-notice';
 import { ModelErrorNotice } from './ModelErrorNotice';
+import { UserText } from './Attachments';
 import { isBlockStreaming, createReplyTimeline, compactThinkingTimeline, reasoningSteps, latestThought, type ReplyBlock, type ReplySegment } from '../reply-timeline';
 import { processItems, toolChainSummary, toolName, toolPreviewDetail, splitToolPath, toolBrief } from '../tool-chain';
 import { formatModelError } from '../../shared/model-errors';
@@ -277,11 +278,11 @@ const MessageBody = memo(function MessageBody({ entry, tools, waitMs }: { entry:
   };
   return <div className={`message message-${role}${url ? ' message-url' : ''}`} data-message-key={entry.key} data-message-url={url ?? undefined} tabIndex={url ? 0 : undefined}>
     <div className="message-body">
-      {typeof content === 'string' && (role === 'user' ? <div className="user-text">{content}</div> : <Markdown text={content} streaming={entry.status === 'streaming'} />)}
+      {typeof content === 'string' && (role === 'user' ? <UserText text={content} /> : <Markdown text={content} streaming={entry.status === 'streaming'} />)}
       {Array.isArray(content) && content.map((raw, index) => {
         const block = obj(raw);
         if (block.type === 'thinking') return <Thinking key={index} text={str(block.thinking)} streaming={isBlockStreaming(entry, index)} />;
-        if (block.type === 'text') return role === 'user' ? <div className="user-text" key={index}>{str(block.text)}</div> : <Markdown key={index} text={str(block.text)} streaming={isBlockStreaming(entry, index)} />;
+        if (block.type === 'text') return role === 'user' ? <UserText key={index} text={str(block.text)} /> : <Markdown key={index} text={str(block.text)} streaming={isBlockStreaming(entry, index)} />;
         if (block.type === 'toolCall') return <Tool key={str(block.id, String(index))} call={block} execution={tools[str(block.id)]} partial={entry.partialArguments[index]} />;
         if (block.type === 'image') return <Content key={index} value={[block]} />;
         return block.type ? <details key={index} className="raw-details"><summary>{str(block.type)}</summary><StreamText text={pretty(block)} /></details> : null;

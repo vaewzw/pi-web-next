@@ -24,6 +24,8 @@ import { TurnTimingTracker } from './turn-timing.js';
 import { ModelErrorStore } from './model-error-store.js';
 import { readAgentsDocument, writeAgentsDocument } from './agents-document.js';
 import { AgentsProfileStore } from './agents-profiles.js';
+import { UploadStore } from './uploads.js';
+import { attachFiles, MAX_ATTACHMENTS, splitAttachedFiles } from '../shared/attachments.js';
 
 export { HttpError } from './errors.js';
 
@@ -177,7 +179,7 @@ const COMMANDS = new Set([
 const READ_CAPABILITIES = new Set(['get_available_models', 'get_commands', 'get_available_thinking_levels']);
 const RESET_COMMANDS = new Set(['new_session', 'switch_session', 'fork', 'clone']);
 const MODEL_COMMANDS = new Set(['set_model', 'cycle_model', 'set_thinking_level', 'cycle_thinking_level']);
-const MODEL_FIELDS = ['id', 'name', 'provider', 'api', 'reasoning', 'input', 'cost', 'contextWindow', 'maxTokens', 'thinkingLevels'];
+const MODEL_FIELDS = ['id', 'name', 'provider', 'api', 'reasoning', 'input', 'cost', 'contextWindow', 'maxTokens', 'thinkingLevels', 'thinkingLevelMap'];
 
 function modelPreference(value: unknown): ModelPreference | undefined {
   if (!object(value)) return undefined;
@@ -187,7 +189,8 @@ function modelPreference(value: unknown): ModelPreference | undefined {
 function object(value: unknown): value is JsonObject { return value !== null && typeof value === 'object' && !Array.isArray(value); }
 /** Single-line, length-limited title derived from free text. */
 function clipTitle(text: string): string {
-  const line = text.replace(/\s+/g, ' ').trim();
+  const attached = splitAttachedFiles(text);
+  const line = (attached.text || attached.files.map(file => file.name).join('、')).replace(/\s+/g, ' ').trim();
   return line.length > 40 ? `${line.slice(0, 40)}…` : line;
 }
 /** Title from the first user message's text content, if any. */
@@ -281,6 +284,7 @@ export class SessionRegistry {
   });
   readonly defaultCwd: string;
   private readonly dataDir: string;
+  readonly uploads: UploadStore;
   private readonly indexPath: string;
   private readonly preferencesPath: string;
   private readonly previewStore: PreviewStore;
@@ -339,6 +343,7 @@ export class SessionRegistry {
     this.options = { ...options, ...(options.agentDir ? { agentDir: absolutePath(options.agentDir) } : {}) };
     this.defaultCwd = absolutePath(options.defaultCwd ?? process.env.PI_WEB_DEFAULT_CWD ?? '/root/vibecoding');
     this.dataDir = absolutePath(options.dataDir ?? process.env.PI_WEB_DATA_DIR ?? '.data');
+    this.uploads = new UploadStore(path.join(this.dataDir, 'uploads'));
     this.indexPath = path.join(this.dataDir, 'sessions.json');
     this.preferencesPath = path.join(this.dataDir, 'preferences.json');
     this.previewStore = new PreviewStore(path.join(this.dataDir, 'previews'));
@@ -1377,6 +1382,14 @@ export class SessionRegistry {
     return { stopped: true, forced: true, queuedMessages };
   }
 
+  async upload(id: string, name: string, mimeType: string, chunks: AsyncIterable<Uint8Array>) {
+    return this.trackWork(async () => {
+      if (!this.saved.has(id)) throw new HttpError(404, 'Session not found.');
+      if (this.deleting.has(id)) throw new HttpError(409, 'This conversation is being deleted.');
+      return this.uploads.save(id, name, mimeType, chunks);
+    }, true);
+  }
+
   async command(id: string, command: RpcCommand): Promise<RpcResponse> {
     return this.trackWork(() => this.commandWork(id, command), !String(command?.type).startsWith('get_'));
   }
@@ -1426,6 +1439,16 @@ export class SessionRegistry {
         if (this.stopRequests.has(id) || stopRevision !== (this.stopRevisions.get(id) ?? 0)) throw new HttpError(409, '请求已随停止操作取消，请重新发送。');
         if (!supportsImageInput(response.data?.model)) throw new HttpError(400, IMAGE_INPUT_ERROR);
       }
+    }
+    if (command.attachmentIds !== undefined) {
+      const { attachmentIds, ...native } = command;
+      if (!['prompt', 'steer', 'follow_up'].includes(command.type) || !Array.isArray(attachmentIds)
+        || attachmentIds.length > MAX_ATTACHMENTS || !attachmentIds.every(value => typeof value === 'string')) {
+        throw new HttpError(400, '文件附件参数无效。');
+      }
+      const files = await Promise.all(attachmentIds.map(fileId => this.uploads.get(fileId, id)));
+      if (this.stopRequests.has(id) || stopRevision !== (this.stopRevisions.get(id) ?? 0)) throw new HttpError(409, '请求已随停止操作取消，请重新发送。');
+      command = { ...native, message: attachFiles(typeof command.message === 'string' ? command.message : '', files) } as RpcCommand;
     }
     // A message the user sends is new intent: give it a fresh continue budget.
     return this.executeNative(live, command);

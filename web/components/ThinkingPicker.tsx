@@ -8,11 +8,19 @@ const descriptions: Record<string, [string, string]> = {
   medium: ['中', '兼顾响应速度与推理深度'],
   high: ['高', '深入分析，适合编程与复杂任务'],
   xhigh: ['极高', '更充分地推敲，响应可能更慢'],
+  max: ['最高', '使用模型的最高推理档位，响应可能更慢'],
+  ultra: ['超高', '使用 ultra 推理强度，响应可能更慢'],
 };
 
-export function ThinkingPicker({ value, levels, disabled, onChange }: {
+/** Keep native RPC values while naming the configured provider's ultra effort. */
+export function thinkingLabel(level: string, levelMap: Record<string, unknown> = {}): string {
+  return levelMap[level] === 'ultra' ? 'ultra' : level;
+}
+
+export function ThinkingPicker({ value, levels, levelMap, disabled, onChange }: {
   value: string;
   levels: string[];
+  levelMap?: Record<string, unknown>;
   disabled: boolean;
   onChange: (level: string) => Promise<unknown>;
 }) {
@@ -22,6 +30,7 @@ export function ThinkingPicker({ value, levels, disabled, onChange }: {
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const unavailable = disabled || !levels.length || pending;
+  const label = (level: string) => thinkingLabel(level, levelMap);
 
   useEffect(() => { if (unavailable) setOpen(false); }, [unavailable]);
   useLayoutEffect(() => {
@@ -74,19 +83,19 @@ export function ThinkingPicker({ value, levels, disabled, onChange }: {
   return <div className="thinking-picker" ref={root}>
     <button id="thinking-level" ref={trigger} className="thinking-trigger" aria-label="思考强度"
       aria-haspopup="menu" aria-expanded={open} aria-controls={open ? 'thinking-menu' : undefined}
-      title={unavailable ? '当前无法调整推理强度' : `推理强度：${value || '未设置'}`}
+      title={unavailable ? '当前无法调整推理强度' : `推理强度：${label(value) || '未设置'}`}
       disabled={unavailable} onClick={() => setOpen(previous => !previous)}
       onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true); } }}>
       <Brain size={14} /><span className="thinking-trigger-label">推理</span>
-      <span className="thinking-trigger-value">{value || '—'}</span><ChevronDown size={12} />
+      <span className="thinking-trigger-value">{label(value) || '—'}</span><ChevronDown size={12} />
     </button>
     {open && <div id="thinking-menu" className="thinking-menu" ref={menu} role="menu" aria-label="推理强度" onKeyDown={navigate}>
       <div className="thinking-menu-heading"><Brain size={15} /><strong>推理强度</strong></div>
       <p className="thinking-menu-hint">选择适合当前任务的思考深度</p>
       {levels.map(level => <button type="button" key={level} role="menuitemradio" aria-checked={level === value}
         tabIndex={-1} className="thinking-option" onClick={() => void choose(level)}>
-        <span className="thinking-option-copy"><span className="thinking-option-title">{descriptions[level]?.[0] || level}<code>{level}</code></span>
-          <span className="thinking-option-description">{descriptions[level]?.[1] || `使用 ${level} 推理强度`}</span></span>
+        <span className="thinking-option-copy"><span className="thinking-option-title">{descriptions[label(level)]?.[0] || label(level)}<code>{label(level)}</code></span>
+          <span className="thinking-option-description">{descriptions[label(level)]?.[1] || `使用 ${label(level)} 推理强度`}</span></span>
         {level === value && <Check size={16} aria-hidden="true" />}
       </button>)}
     </div>}
