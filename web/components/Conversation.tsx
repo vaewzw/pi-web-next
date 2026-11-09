@@ -1,3 +1,4 @@
+import { SubagentTool } from './Subagents';
 import { createConversationIndex } from '../conversation-index';
 import { generationNotice, retryStatus, lastAssistantOutputIndex, replyGenerationNotice, hasOnlyThinking } from '../../shared/generation-status';
 import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -92,7 +93,7 @@ export const Markdown = memo(function Markdown({ text, streaming = false }: { te
   return <div className="markdown" ref={ref} />;
 });
 
-const StreamText = memo(function StreamText({ text, className = '' }: { text: string; className?: string }) {
+export const StreamText = memo(function StreamText({ text, className = '' }: { text: string; className?: string }) {
   const ref = useRef<HTMLPreElement>(null);
   useLayoutEffect(() => {
     const element = ref.current;
@@ -283,6 +284,7 @@ const MessageBody = memo(function MessageBody({ entry, tools, waitMs }: { entry:
         const block = obj(raw);
         if (block.type === 'thinking') return <Thinking key={index} text={str(block.thinking)} streaming={isBlockStreaming(entry, index)} />;
         if (block.type === 'text') return role === 'user' ? <UserText key={index} text={str(block.text)} /> : <Markdown key={index} text={str(block.text)} streaming={isBlockStreaming(entry, index)} />;
+        if (block.type === 'toolCall' && block.name === 'subagent') return <SubagentTool key={str(block.id, String(index))} call={block} execution={tools[str(block.id)]} active={entry.status === 'streaming'} />;
         if (block.type === 'toolCall') return <Tool key={str(block.id, String(index))} call={block} execution={tools[str(block.id)]} partial={entry.partialArguments[index]} />;
         if (block.type === 'image') return <Content key={index} value={[block]} />;
         return block.type ? <details key={index} className="raw-details"><summary>{str(block.type)}</summary><StreamText text={pretty(block)} /></details> : null;
@@ -426,6 +428,8 @@ const Reply = memo(function Reply({ entries, tools, wait, errorsRecovered, activ
     <div className="message-body">
       {display.segments.map(segment => segment.kind === 'thinking'
         ? <Thinking key={segment.key} steps={display.steps} streaming={segment.blocks.some(item => item.streaming)} reveal={revealThinking} count={segment.blocks.length} />
+        : segment.kind === 'subagents'
+        ? <Fragment key={segment.key}>{segment.blocks.map(({ key, block }) => <SubagentTool key={key} call={block} execution={tools[str(block.id)]} active={active} />)}</Fragment>
         : segment.kind === 'process'
         ? <ReplyProcess key={segment.key} segment={segment} tools={tools} active={active} compact={compact} revealThinking={revealThinking} />
         : <Fragment key={segment.key}>{segment.blocks.map(({ key, block, streaming }) => block.type === 'text'

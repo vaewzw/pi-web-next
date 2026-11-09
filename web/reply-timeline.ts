@@ -9,7 +9,7 @@ export interface ReplyBlock {
 }
 export interface ReplySegment {
   key: string;
-  kind: 'process' | 'answer';
+  kind: 'process' | 'answer' | 'subagents';
   blocks: ReplyBlock[];
 }
 
@@ -38,7 +38,7 @@ export function replyTimeline(entries: SessionMessage[], active = true): ReplySe
     const blocks = typeof content === 'string' ? [{ type: 'text', text: content }] : Array.isArray(content) ? content : [];
     blocks.forEach((block, index) => {
       if (!object(block) || typeof block.type !== 'string' || !block.type) return;
-      const kind = block.type === 'text' || block.type === 'image' ? 'answer' : 'process';
+      const kind = block.type === 'toolCall' && block.name === 'subagent' ? 'subagents' : block.type === 'text' || block.type === 'image' ? 'answer' : 'process';
       const key = `${entry.key}:${index}`;
       const item: ReplyBlock = { key, entry, index, block,
         streaming: entryIndex === entries.length - 1 && isBlockStreaming(entry, index, active) };

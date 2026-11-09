@@ -9,6 +9,7 @@ const fixture = fileURLToPath(new URL('./fixtures/fake-pi.mjs', import.meta.url)
 const cwd = path.dirname(fixture);
 const watcher = fileURLToPath(new URL('../scripts/pi-models-watch.mjs', import.meta.url));
 const guard = fileURLToPath(new URL('../scripts/pi-tool-guard.ts', import.meta.url));
+const subagents = fileURLToPath(new URL('../scripts/pi-subagents.ts', import.meta.url));
 const make = (options = {}) => new PiRpcProcess({ cwd, cliPath: fixture, ...options });
 
 test('resolves the actual declared package executable', () => {
@@ -20,7 +21,7 @@ test('starts the declared CLI with native RPC arguments and inherited agent conf
   t.after(() => process.close());
   await process.start();
   const state = await process.request({ type: 'get_state' });
-  assert.deepEqual(state.data.args, ['--mode', 'rpc', '--extension', watcher, '--extension', guard, '--session', '/tmp/a session.jsonl']);
+  assert.deepEqual(state.data.args, ['--mode', 'rpc', '--extension', watcher, '--extension', guard, '--extension', subagents, '--session', '/tmp/a session.jsonl']);
   assert.equal(state.data.cwd, cwd);
   assert.equal(state.data.agentDir, '/tmp/pi-original');
   assert.ok(process.pid);
@@ -31,7 +32,7 @@ test('environment CLI override and explicit trust/agent directory are honored', 
   t.after(() => process.close());
   await process.start();
   const { data } = await process.request({ type: 'get_state' });
-  assert.deepEqual(data.args, ['--mode', 'rpc', '--extension', watcher, '--extension', guard, '--approve']);
+  assert.deepEqual(data.args, ['--mode', 'rpc', '--extension', watcher, '--extension', guard, '--extension', subagents, '--approve']);
   assert.equal(data.agentDir, '/tmp/pi-explicit');
 });
 
@@ -41,7 +42,7 @@ test('passes session output instructions as one literal native system-prompt arg
   t.after(() => process.close());
   await process.start();
   const { data } = await process.request({ type: 'get_state' });
-  assert.deepEqual(data.args, ['--mode', 'rpc', '--extension', watcher, '--extension', guard, '--append-system-prompt', prompt]);
+  assert.deepEqual(data.args, ['--mode', 'rpc', '--extension', watcher, '--extension', guard, '--extension', subagents, '--append-system-prompt', prompt]);
   assert.equal(data.cwd, cwd);
 });
 

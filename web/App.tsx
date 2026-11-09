@@ -11,6 +11,7 @@ import { compareSessionActivity } from '../shared/session-order';
 import { formatModelError } from '../shared/model-errors';
 import { hasInlineModelError } from './model-error-notice';
 import { supportsImageInput } from '../shared/model-input';
+import { SubagentActionsContext } from './components/Subagents';
 import { Conversation, obj, str } from './components/Conversation';
 import { TurnTiming } from './components/TurnTiming';
 import { Dialog } from './components/Dialog';
@@ -248,6 +249,15 @@ export default function App() {
     }
     return response;
   }, [sessionId, loadSessions]);
+
+  const subagentActions = useMemo(() => ({
+    stop: (taskId: string) => command({ type: 'web_subagent_stop', taskId }),
+    retry: (task: import('../shared/subagents').SubagentTask) => {
+      const text = `请使用 subagent 重新执行以下任务，先检查已有修改再继续：\n${JSON.stringify({ tasks: [{ agent: task.agent, task: task.task }] }, null, 2)}`;
+      setDraft(previous => previous.trim() ? previous + '\n\n' + text : text);
+      composer.current?.focus();
+    },
+  }), [command]);
 
   const initialize = useCallback(() => {
     if (initialization.current) return initialization.current;
@@ -601,7 +611,7 @@ export default function App() {
       {stopNotice && stopNotice.id === sessionId && <div className="notice-banner" role="status"><Info size={15} /><span>{stopNotice.text}</span><button aria-label="关闭停止提示" onClick={() => setStopNotice(null)}><X size={15} /></button></div>}
       {notices.map(notice => <div className={`notice-banner notice-${str(notice.notifyType, 'info')}`} key={str(notice.id)} role="status"><Info size={15} /><span>{str(notice.message)}</span><button aria-label="关闭通知" onClick={() => setDismissedNotices(ids => [...ids, str(notice.id)])}><X size={15} /></button></div>)}
 
-      {loading ? <div className="workspace-loading" role="status"><div className="skeleton-line short" /><div className="skeleton-line" /><div className="skeleton-line medium" /><span><LoaderCircle className="spinning" size={16} />{loadingMessage}</span>{openingTarget.current && !openingTarget.current.startsWith('file:') && <button onClick={retryOpening}>重新尝试</button>}</div> : session && (state.messages.length || Object.keys(state.bash).length || state.busy || bashRunning) ? <ReplyActionsContext.Provider value={replyActions}><Conversation key={session.id} state={state} sessionId={session.id} onLoadHistory={loadConversationHistory} /></ReplyActionsContext.Provider> : <div className="empty-workspace"><div className="empty-content"><span className="empty-mark">π</span><div className="empty-eyebrow">{session ? projectName(session.cwd) : '你的本地编程工作台'}</div><h2>{session ? '从这里继续构建。' : '打开项目，开始工作。'}</h2><p>{session ? '描述你要完成的事。pi 可以读取文件、运行命令，并保留完整的会话上下文。' : '新建一个会话，或从左侧恢复历史记录。你的文件和工具都在原来的工作目录中。'}</p>{session ? <div className="empty-shortcuts"><button onClick={() => { setDraft('先查看项目结构，说明主要模块及开发命令。'); composer.current?.focus(); }}><Folder size={16} />了解这个项目</button><button onClick={() => { setDraft('检查当前未提交的变更，指出需要注意的问题。'); composer.current?.focus(); }}><GitBranch size={16} />检查当前变更</button></div> : <button className="primary" onClick={() => setPanel('new')}><Plus size={17} />新建会话</button>}{selectedProject && <div className="empty-path"><Terminal size={13} /><code>{selectedProject}</code></div>}</div></div>}
+      {loading ? <div className="workspace-loading" role="status"><div className="skeleton-line short" /><div className="skeleton-line" /><div className="skeleton-line medium" /><span><LoaderCircle className="spinning" size={16} />{loadingMessage}</span>{openingTarget.current && !openingTarget.current.startsWith('file:') && <button onClick={retryOpening}>重新尝试</button>}</div> : session && (state.messages.length || Object.keys(state.bash).length || state.busy || bashRunning) ? <ReplyActionsContext.Provider value={replyActions}><SubagentActionsContext.Provider value={subagentActions}><Conversation key={session.id} state={state} sessionId={session.id} onLoadHistory={loadConversationHistory} /></SubagentActionsContext.Provider></ReplyActionsContext.Provider> : <div className="empty-workspace"><div className="empty-content"><span className="empty-mark">π</span><div className="empty-eyebrow">{session ? projectName(session.cwd) : '你的本地编程工作台'}</div><h2>{session ? '从这里继续构建。' : '打开项目，开始工作。'}</h2><p>{session ? '描述你要完成的事。pi 可以读取文件、运行命令，并保留完整的会话上下文。' : '新建一个会话，或从左侧恢复历史记录。你的文件和工具都在原来的工作目录中。'}</p>{session ? <div className="empty-shortcuts"><button onClick={() => { setDraft('先查看项目结构，说明主要模块及开发命令。'); composer.current?.focus(); }}><Folder size={16} />了解这个项目</button><button onClick={() => { setDraft('检查当前未提交的变更，指出需要注意的问题。'); composer.current?.focus(); }}><GitBranch size={16} />检查当前变更</button></div> : <button className="primary" onClick={() => setPanel('new')}><Plus size={17} />新建会话</button>}{selectedProject && <div className="empty-path"><Terminal size={13} /><code>{selectedProject}</code></div>}</div></div>}
 
       {session && <div className="composer-area">
         {Object.entries(state.extension.widgets).filter(([, widget]) => widget.placement === 'aboveEditor').map(([key, widget]) => <pre className="extension-widget" key={key}>{widget.lines.join('\n')}</pre>)}

@@ -169,6 +169,12 @@ export class PiRpcProcess extends EventEmitter {
     if (watcher) args.push('--extension', watcher);
     const guard = toolsGuard();
     if (guard) args.push('--extension', guard);
+    const subagents = projectScript('pi-subagents.ts');
+    if (subagents && env.PI_WEB_SUBAGENT !== '1') {
+      args.push('--extension', subagents);
+      env.PI_WEB_SUBAGENT_CLI = cli;
+      env.PI_WEB_SCRIPTS_DIR = path.dirname(subagents);
+    }
     if (this.options.sessionFile) args.push('--session', this.options.sessionFile);
     if (this.options.appendSystemPrompt) args.push('--append-system-prompt', this.options.appendSystemPrompt);
     if (this.options.approve === true) args.push('--approve');

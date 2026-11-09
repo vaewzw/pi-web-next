@@ -174,7 +174,7 @@ const COMMANDS = new Set([
   'set_steering_mode', 'set_follow_up_mode', 'compact', 'set_auto_compaction', 'set_auto_retry',
   'abort_retry', 'bash', 'abort_bash', 'get_session_stats', 'export_html', 'switch_session', 'fork',
   'clone', 'get_fork_messages', 'get_entries', 'get_tree', 'get_last_assistant_text', 'set_session_name',
-  'get_messages', 'get_commands', 'extension_ui_response',
+  'get_messages', 'get_commands', 'extension_ui_response', 'web_subagent_stop',
 ]);
 const READ_CAPABILITIES = new Set(['get_available_models', 'get_commands', 'get_available_thinking_levels']);
 const RESET_COMMANDS = new Set(['new_session', 'switch_session', 'fork', 'clone']);
@@ -1400,6 +1400,18 @@ export class SessionRegistry {
     const stopRevision = this.stopRevisions.get(id) ?? 0;
     const live = await this.ensure(id);
     if (this.stopRequests.has(id) || stopRevision !== (this.stopRevisions.get(id) ?? 0)) throw new HttpError(409, '请求已随停止操作取消，请重新发送。');
+    if (command.type === 'web_subagent_stop') {
+      if (typeof command.taskId !== 'string' || !/^[a-f0-9-]{36}$/.test(command.taskId)) throw new HttpError(400, '子代理任务 ID 无效。');
+      const task = Object.values(live.state.tools).flatMap(tool => {
+        const details = object(tool.result) ? tool.result.details : undefined;
+        return tool.status === 'running' && object(details) && details.kind === 'pi-web-subagents-v1' && Array.isArray(details.tasks) ? details.tasks : [];
+      }).find(task => object(task) && task.id === command.taskId);
+      if (!live.state.busy || !object(task) || !['queued', 'running'].includes(String(task.status))) throw new HttpError(409, '子代理已结束或不属于当前会话。');
+      if (!live.capabilities.commands.some(item => item.name === 'web-subagent-stop' && item.source === 'extension')) throw new HttpError(409, '当前会话尚未加载子代理扩展，请重新打开会话。');
+      // Extension commands execute immediately even while the parent's tool is running.
+      // Bypass normal prompt timing: stopping a child is not a new user turn.
+      return live.process.request({ type: 'prompt', message: `/web-subagent-stop ${command.taskId}` }, 5000);
+    }
     if (command.type === 'extension_ui_response') {
       if (typeof command.id !== 'string' || !Object.hasOwn(live.state.pendingUi, command.id)) throw new HttpError(409, 'This extension dialog has already closed.');
       if (command.cancelled !== true && typeof command.value !== 'string' && typeof command.confirmed !== 'boolean') throw new HttpError(400, 'Invalid extension dialog response.');

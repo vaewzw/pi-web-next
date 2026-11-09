@@ -1,9 +1,11 @@
 import type { ExtensionAPI } from '@earendil-works/pi-coding-agent';
 import { shellTimeoutDefault } from '../shared/tool-timeout.ts';
+import imageLimit from './pi-image-limit.ts';
 
 /** Web-owned policy using Pi's documented mutable tool_call input. Native shell
  * execution owns the timer, process-group cancellation and error result. */
 export default function toolGuard(pi: ExtensionAPI) {
+  imageLimit(pi);
   const seconds = shellTimeoutDefault(process.env.PI_WEB_DEFAULT_SHELL_TIMEOUT_SECONDS);
 
   pi.on('tool_call', event => {
